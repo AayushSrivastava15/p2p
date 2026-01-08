@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ShareIt - P2P File Sharing</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- Animated Background -->
+    <div class="animated-bg"></div>
+
+    <div class="container">
+      <div class="app-name">
+        <h1>Unlinked !</h1>
+      </div>
+      <button id="themeToggle" class="theme-toggle" aria-label="Toggle theme">
+        🌙
+      </button>
+      <p class="subtitle">Peer-to-Peer File Sharing</p>
+
+      <!-- Mode Selection -->
+      <div class="mode-selector">
+        <button class="mode-btn active" id="sendModeBtn">Send File</button>
+        <button class="mode-btn" id="receiveModeBtn">Receive File</button>
+      </div>
+
+      <!-- Sender Section -->
+      <div class="section active" id="senderSection">
+        <div class="peer-id-box">
+          <div class="peer-id-label">Your ID</div>
+          <div class="peer-id" id="senderPeerId">Connecting...</div>
+        </div>
+
+        <div class="input-group">
+          <label>Select File to Share</label>
+          <div class="file-selector" id="fileSelector">
+            📁 Click to select file
+          </div>
+          <input type="file" id="fileInput" />
+          <div class="file-info" id="fileInfo" style="display: none">
+            <div class="file-name" id="fileName"></div>
+            <div class="file-size" id="fileSize"></div>
+          </div>
+        </div>
+
+        <div id="senderStatus"></div>
+
+        <div class="progress-container" id="senderProgress">
+          <div class="progress-label">
+            <span>Sending...</span>
+            <span id="senderProgressPercent">0%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="senderProgressFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Receiver Section -->
+      <div class="section" id="receiverSection">
+        <div class="input-group">
+          <label>Enter Sender's ID</label>
+          <input
+            type="text"
+            id="receiverPeerInput"
+            placeholder="Enter 6-digit ID..."
+          />
+        </div>
+
+        <button class="btn btn-primary" id="connectBtn">Connect</button>
+
+        <div id="receiverStatus"></div>
+
+        <div class="progress-container" id="receiverProgress">
+          <div class="progress-label">
+            <span>Receiving...</span>
+            <span id="receiverProgressPercent">0%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="receiverProgressFill"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+      <div class="footer-inner">
+        © <span id="currentYear"></span>
+        <a>Unlinked · Built by Aayush Srivastava</a>
+      </div>
+    </footer>
+
+    <!-- PeerJS CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
+
+    <script>
+      // Set current year in footer
+      (function () {
+        const el = document.getElementById("currentYear");
+        if (el) el.textContent = new Date().getFullYear();
+      })();
+    </script>
+
+    <script>
+      // ============================
+      // ANIMATED BACKGROUND PARTICLES
+      // ============================
+      function createParticles() {
+        const particleCount = 15;
+        const body = document.body;
+
+        for (let i = 0; i < particleCount; i++) {
+          const particle = document.createElement("div");
+          particle.className = "particle";
+
+          // Random size between 20-80px
+          const size = Math.random() * 60 + 20;
+          particle.style.width = size + "px";
+          particle.style.height = size + "px";
+
+          // Random position
+          particle.style.left = Math.random() * 100 + "%";
+
+          // Random animation duration (15-30 seconds)
+          const duration = Math.random() * 15 + 15;
+          particle.style.animationDuration = duration + "s";
+
+          // Random delay
+          particle.style.animationDelay = Math.random() * 5 + "s";
+
+          // Random color (gradient colors)
+          const colors = ["#667eea", "#764ba2", "#8e94f2", "#9f7aea"];
+          particle.style.background =
+            colors[Math.floor(Math.random() * colors.length)];
+
+          body.appendChild(particle);
+        }
+      }
+
+      // Create particles on load
+      createParticles();
+
+      // ============================
+      // GLOBAL VARIABLES
+      // ============================
+      let peer = null;
+      let connection = null;
+      let selectedFile = null;
+      let isSender = true;
+
+      // Chunk size for file transfer (256KB)
+      const CHUNK_SIZE = 256 * 1024;
+
+      // ============================
+      // DOM ELEMENTS
+      // ============================
+      const sendModeBtn = document.getElementById("sendModeBtn");
+      const receiveModeBtn = document.getElementById("receiveModeBtn");
+      const senderSection = document.getElementById("senderSection");
+      const receiverSection = document.getElementById("receiverSection");
+      const senderPeerId = document.getElementById("senderPeerId");
+      const fileSelector = document.getElementById("fileSelector");
+      const fileInput = document.getElementById("fileInput");
+      const fileInfo = document.getElementById("fileInfo");
+      const fileName = document.getElementById("fileName");
+      const fileSize = document.getElementById("fileSize");
+      const senderStatus = document.getElementById("senderStatus");
+      const senderProgress = document.getElementById("senderProgress");
+      const senderProgressPercent = document.getElementById(
+        "senderProgressPercent"
+      );
+      const senderProgressFill = document.getElementById("senderProgressFill");
+      const receiverPeerInput = document.getElementById("receiverPeerInput");
+      const connectBtn = document.getElementById("connectBtn");
+      const receiverStatus = document.getElementById("receiverStatus");
+      const receiverProgress = document.getElementById("receiverProgress");
+      const receiverProgressPercent = document.getElementById(
+        "receiverProgressPercent"
+      );
+      const receiverProgressFill = document.getElementById(
+        "receiverProgressFill"
+      );
+
+      // ============================
+      // UTILITY FUNCTIONS
+      // ============================
+
+      // Format file size to human-readable format
+      function formatFileSize(bytes) {
+        if (bytes === 0) return "0 Bytes";
+        const k = 1024;
+        const sizes = ["Bytes", "KB", "MB", "GB"];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return (
+          Math.round((bytes / Math.pow(k, i)) * 100) / 100 + " " + sizes[i]
+        );
+      }
+
+      // Show status message
+      function showStatus(element, message, type) {
+        element.innerHTML = `<div class="status ${type}">${message}</div>`;
+      }
+
+      // Update progress bar
+      function updateProgress(
+        progressElement,
+        percentElement,
+        fillElement,
+        percent
+      ) {
+        progressElement.classList.add("active");
+        percentElement.textContent = percent + "%";
+        fillElement.style.width = percent + "%";
+      }
+
+      // Generate a 6-digit numeric ID
+      function generateSixDigitId() {
+        return String(Math.floor(100000 + Math.random() * 900000));
+      }
+
+      // ============================
+      // THEME HANDLING
+      // ============================
+      function applyTheme(theme) {
+        if (theme === "dark") document.body.classList.add("dark");
+        else document.body.classList.remove("dark");
+        const btn = document.getElementById("themeToggle");
+        if (btn)
+          btn.textContent = document.body.classList.contains("dark")
+            ? "☀️"
+            : "🌙";
+      }
+
+      function toggleTheme() {
+        const isDark = document.body.classList.toggle("dark");
+        localStorage.setItem("theme", isDark ? "dark" : "light");
+        applyTheme(isDark ? "dark" : "light");
+      }
+
+      // Initialize theme
+      (function initTheme() {
+        const saved = localStorage.getItem("theme");
+        if (saved) {
+          applyTheme(saved);
+        } else {
+          const prefersDark =
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches;
+          applyTheme(prefersDark ? "dark" : "light");
+        }
+        const toggle = document.getElementById("themeToggle");
+        if (toggle) toggle.addEventListener("click", toggleTheme);
+      })();
+
+      // ============================
+      // MODE SWITCHING
+      // ============================
+      sendModeBtn.addEventListener("click", () => {
+        sendModeBtn.classList.add("active");
+        receiveModeBtn.classList.remove("active");
+        senderSection.classList.add("active");
+        receiverSection.classList.remove("active");
+        isSender = true;
+
+        if (peer) peer.destroy();
+        initializeSender();
+      });
+
+      receiveModeBtn.addEventListener("click", () => {
+        receiveModeBtn.classList.add("active");
+        sendModeBtn.classList.remove("active");
+        receiverSection.classList.add("active");
+        senderSection.classList.remove("active");
+        isSender = false;
+
+        if (peer) peer.destroy();
+        initializeReceiver();
+      });
+
+      // ============================
+      // SENDER LOGIC
+      // ============================
+      function initializeSender() {
+        const myId = generateSixDigitId();
+        peer = new Peer(myId);
+
+        peer.on("open", (id) => {
+          senderPeerId.textContent = id;
+          showStatus(
+            senderStatus,
+            "✅ Ready to send! Share your ID with receiver.",
+            "success"
+          );
+        });
+
+        peer.on("connection", (conn) => {
+          connection = conn;
+
+          connection.on("open", () => {
+            showStatus(
+              senderStatus,
+              "🔗 Receiver connected! Waiting for file selection...",
+              "info"
+            );
+            if (selectedFile) {
+              sendFile();
+            }
+          });
+
+          connection.on("error", (err) => {
+            showStatus(
+              senderStatus,
+              "❌ Connection error: " + err.message,
+              "error"
+            );
+          });
+
+          connection.on("close", () => {
+            showStatus(
+              senderStatus,
+              "📡 Connection closed. Ready for next transfer.",
+              "info"
+            );
+            senderProgress.classList.remove("active");
+          });
+        });
+
+        peer.on("error", (err) => {
+          showStatus(senderStatus, "❌ Peer error: " + err.message, "error");
+        });
+      }
+
+      // File selection
+      fileSelector.addEventListener("click", () => {
+        fileInput.click();
+      });
+
+      fileInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          selectedFile = file;
+          fileName.textContent = file.name;
+          fileSize.textContent = formatFileSize(file.size);
+          fileInfo.style.display = "block";
+
+          if (connection && connection.open) {
+            sendFile();
+          } else {
+            showStatus(
+              senderStatus,
+              "✅ File selected. Waiting for receiver to connect...",
+              "info"
+            );
+          }
+        }
+      });
+
+      // Send file to receiver
+      function sendFile() {
+        if (!selectedFile || !connection || !connection.open) return;
+
+        showStatus(senderStatus, "📤 Sending file...", "info");
+
+        const reader = new FileReader();
+
+        reader.onload = (event) => {
+          const arrayBuffer = event.target.result;
+          const totalChunks = Math.ceil(arrayBuffer.byteLength / CHUNK_SIZE);
+
+          connection.send({
+            type: "metadata",
+            name: selectedFile.name,
+            size: selectedFile.size,
+            totalChunks: totalChunks,
+          });
+
+          let chunkIndex = 0;
+          for (
+            let offset = 0;
+            offset < arrayBuffer.byteLength;
+            offset += CHUNK_SIZE
+          ) {
+            const chunk = arrayBuffer.slice(offset, offset + CHUNK_SIZE);
+            connection.send({
+              type: "chunk",
+              index: chunkIndex,
+              data: chunk,
+            });
+
+            const progress = Math.round(((chunkIndex + 1) / totalChunks) * 100);
+            updateProgress(
+              senderProgress,
+              senderProgressPercent,
+              senderProgressFill,
+              progress
+            );
+
+            chunkIndex++;
+          }
+
+          connection.send({ type: "complete" });
+          showStatus(senderStatus, "✅ File sent successfully!", "success");
+        };
+
+        reader.readAsArrayBuffer(selectedFile);
+      }
+
+      // ============================
+      // RECEIVER LOGIC
+      // ============================
+      function initializeReceiver() {
+        const myId = generateSixDigitId();
+        peer = new Peer(myId);
+
+        peer.on("open", (id) => {
+          showStatus(
+            receiverStatus,
+            "✅ Ready to receive. Enter sender's ID.",
+            "success"
+          );
+        });
+
+        peer.on("error", (err) => {
+          showStatus(receiverStatus, "❌ Peer error: " + err.message, "error");
+        });
+      }
+
+      // Connect to sender
+      connectBtn.addEventListener("click", () => {
+        const remotePeerId = receiverPeerInput.value.trim();
+
+        if (!remotePeerId) {
+          showStatus(receiverStatus, "⚠️ Please enter an ID", "error");
+          return;
+        }
+
+        if (!/^\d{6}$/.test(remotePeerId)) {
+          showStatus(
+            receiverStatus,
+            "⚠️ ID must be 6 digits (e.g. 123456)",
+            "error"
+          );
+          return;
+        }
+
+        showStatus(receiverStatus, "🔄 Connecting to sender...", "info");
+
+        connection = peer.connect(remotePeerId);
+
+        connection.on("open", () => {
+          showStatus(
+            receiverStatus,
+            "🔗 Connected! Waiting for file...",
+            "info"
+          );
+          setupReceiver();
+        });
+
+        connection.on("error", (err) => {
+          showStatus(
+            receiverStatus,
+            "❌ Connection failed: " + err.message,
+            "error"
+          );
+        });
+      });
+
+      // Setup file receiving logic
+      function setupReceiver() {
+        let receivedChunks = [];
+        let metadata = null;
+        let receivedChunkCount = 0;
+
+        connection.on("data", (data) => {
+          if (data.type === "metadata") {
+            metadata = data;
+            receivedChunks = new Array(metadata.totalChunks);
+            receivedChunkCount = 0;
+            showStatus(
+              receiverStatus,
+              `📥 Receiving: ${metadata.name} (${formatFileSize(
+                metadata.size
+              )})`,
+              "info"
+            );
+          } else if (data.type === "chunk") {
+            receivedChunks[data.index] = data.data;
+            receivedChunkCount++;
+
+            const progress = Math.round(
+              (receivedChunkCount / metadata.totalChunks) * 100
+            );
+            updateProgress(
+              receiverProgress,
+              receiverProgressPercent,
+              receiverProgressFill,
+              progress
+            );
+          } else if (data.type === "complete") {
+            reconstructAndDownload(receivedChunks, metadata);
+          }
+        });
+
+        connection.on("close", () => {
+          showStatus(receiverStatus, "📡 Connection closed.", "info");
+        });
+      }
+
+      // Reconstruct file from chunks and trigger download
+      function reconstructAndDownload(chunks, metadata) {
+        const totalSize = chunks.reduce(
+          (acc, chunk) => acc + chunk.byteLength,
+          0
+        );
+        const completeFile = new Uint8Array(totalSize);
+
+        let offset = 0;
+        chunks.forEach((chunk) => {
+          completeFile.set(new Uint8Array(chunk), offset);
+          offset += chunk.byteLength;
+        });
+
+        const blob = new Blob([completeFile]);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = metadata.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showStatus(
+          receiverStatus,
+          "✅ File downloaded successfully!",
+          "success"
+        );
+        receiverProgress.classList.remove("active");
+      }
+
+      // ============================
+      // INITIALIZE APP
+      // ============================
+      initializeSender();
+    </script>
+  </body>
+</html>
