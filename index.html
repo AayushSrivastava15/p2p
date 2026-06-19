@@ -3,30 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ShareIt - P2P File Sharing</title>
+    <title>Unlinked ! - Secure P2P File Sharing</title>
+    <meta name="description" content="Securely and instantly share files peer-to-peer directly from your browser without uploading to any server, powered by PeerJS WebRTC." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <!-- Animated Background -->
+    <!-- Cursor Glow Orb Follower -->
+    <div class="cursor-glow" id="cursorGlow"></div>
+
+    <!-- Animated Backdrop Glow Blobs -->
+    <div class="glow-blob-1"></div>
+    <div class="glow-blob-2"></div>
     <div class="animated-bg"></div>
 
-    <div class="container">
-      <div class="app-name">
-        <h1>Unlinked !</h1>
+    <div class="container" id="mainContainer">
+      <div class="app-header">
+        <div class="header-titles">
+          <div class="app-name">
+            <h1>Unlinked !</h1>
+          </div>
+          <p class="subtitle">Direct Peer-to-Peer File Sharing</p>
+        </div>
+        <button id="themeToggle" class="theme-toggle" aria-label="Toggle theme">
+          🌙
+        </button>
       </div>
-      <button id="themeToggle" class="theme-toggle" aria-label="Toggle theme">
-        🌙
-      </button>
-      <p class="subtitle">Peer-to-Peer File Sharing</p>
 
       <!-- Mode Selection -->
       <div class="mode-selector">
+        <div class="mode-indicator" id="modeIndicator"></div>
         <button class="mode-btn active" id="sendModeBtn">Send File</button>
         <button class="mode-btn" id="receiveModeBtn">Receive File</button>
       </div>
@@ -34,19 +45,37 @@
       <!-- Sender Section -->
       <div class="section active" id="senderSection">
         <div class="peer-id-box">
-          <div class="peer-id-label">Your ID</div>
-          <div class="peer-id" id="senderPeerId">Connecting...</div>
+          <div class="peer-id-label">Your Connection ID</div>
+          <div class="peer-id-container">
+            <div class="status-dot-wrapper">
+              <span class="status-dot connecting" id="statusDot"></span>
+              <span class="status-ring"></span>
+            </div>
+            <div class="peer-id" id="senderPeerId">Connecting...</div>
+            <button id="copyPeerIdBtn" class="copy-btn" title="Copy Connection ID">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="copy-icon">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <div class="input-group">
           <label>Select File to Share</label>
           <div class="file-selector" id="fileSelector">
-            📁 Click to select file
+            <div class="scan-laser" id="scanLaser"></div>
+            <div class="file-selector-icon">📁</div>
+            <div class="file-selector-text">Drag & drop your file here, or click to browse</div>
+            <div class="file-selector-subtext">No size limits, fully secure and direct</div>
           </div>
           <input type="file" id="fileInput" />
           <div class="file-info" id="fileInfo" style="display: none">
-            <div class="file-name" id="fileName"></div>
-            <div class="file-size" id="fileSize"></div>
+            <div class="file-info-icon">📄</div>
+            <div class="file-info-details">
+              <div class="file-name" id="fileName"></div>
+              <div class="file-size" id="fileSize"></div>
+            </div>
           </div>
         </div>
 
@@ -60,21 +89,27 @@
           <div class="progress-bar">
             <div class="progress-fill" id="senderProgressFill"></div>
           </div>
+          <div class="transfer-metrics">
+            <span id="senderSpeed">Speed: -- MB/s</span>
+            <span id="senderEta">ETA: --</span>
+          </div>
         </div>
       </div>
 
       <!-- Receiver Section -->
       <div class="section" id="receiverSection">
         <div class="input-group">
-          <label>Enter Sender's ID</label>
+          <label>Enter Sender's Connection ID</label>
           <input
             type="text"
             id="receiverPeerInput"
             placeholder="Enter 6-digit ID..."
+            maxlength="6"
+            autocomplete="off"
           />
         </div>
 
-        <button class="btn btn-primary" id="connectBtn">Connect</button>
+        <button class="btn btn-primary" id="connectBtn">Connect & Download</button>
 
         <div id="receiverStatus"></div>
 
@@ -86,6 +121,21 @@
           <div class="progress-bar">
             <div class="progress-fill" id="receiverProgressFill"></div>
           </div>
+          <div class="transfer-metrics">
+            <span id="receiverSpeed">Speed: -- MB/s</span>
+            <span id="receiverEta">ETA: --</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Transfer History Panel -->
+      <div class="history-section" id="historySection">
+        <div class="history-header">
+          <h3>Recent Transfers</h3>
+          <button id="clearHistoryBtn" class="clear-btn">Clear</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <div class="history-empty">No recent transfers</div>
         </div>
       </div>
     </div>
@@ -93,13 +143,14 @@
     <!-- Footer -->
     <footer class="site-footer">
       <div class="footer-inner">
-        © <span id="currentYear"></span>
-        <a>Unlinked · Built by Aayush Srivastava</a>
+        © <span id="currentYear"></span> Unlinked · Built by Aayush Srivastava
       </div>
     </footer>
 
     <!-- PeerJS CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
+    <!-- Canvas Confetti CDN for success celebration -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 
     <script>
       // Set current year in footer
@@ -114,30 +165,30 @@
       // ANIMATED BACKGROUND PARTICLES
       // ============================
       function createParticles() {
-        const particleCount = 15;
+        const particleCount = 10;
         const body = document.body;
 
         for (let i = 0; i < particleCount; i++) {
           const particle = document.createElement("div");
           particle.className = "particle";
 
-          // Random size between 20-80px
-          const size = Math.random() * 60 + 20;
+          // Random size between 80-150px for soft glowing circles
+          const size = Math.random() * 80 + 70;
           particle.style.width = size + "px";
           particle.style.height = size + "px";
 
           // Random position
           particle.style.left = Math.random() * 100 + "%";
 
-          // Random animation duration (15-30 seconds)
-          const duration = Math.random() * 15 + 15;
+          // Random animation duration (20-40 seconds)
+          const duration = Math.random() * 20 + 20;
           particle.style.animationDuration = duration + "s";
 
           // Random delay
           particle.style.animationDelay = Math.random() * 5 + "s";
 
-          // Random color (gradient colors)
-          const colors = ["#667eea", "#764ba2", "#8e94f2", "#9f7aea"];
+          // Light vs dark theme primary accents
+          const colors = ["#4f46e5", "#8b5cf6", "#6366f1", "#a78bfa"];
           particle.style.background =
             colors[Math.floor(Math.random() * colors.length)];
 
@@ -261,6 +312,186 @@
       })();
 
       // ============================
+      // TRANSFER HISTORY LOGIC
+      // ============================
+      let transferHistory = [];
+
+      function loadHistory() {
+        const stored = localStorage.getItem("transfer_history");
+        if (stored) {
+          try {
+            transferHistory = JSON.parse(stored);
+          } catch (e) {
+            transferHistory = [];
+          }
+        }
+        renderHistory();
+      }
+
+      function saveHistory() {
+        localStorage.setItem("transfer_history", JSON.stringify(transferHistory));
+      }
+
+      function addToHistory(direction, name, size, status) {
+        const item = {
+          id: Date.now() + Math.random().toString(36).substr(2, 9),
+          direction: direction, // 'sent' or 'received'
+          name: name,
+          size: size,
+          status: status, // 'success' or 'failed'
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString([], { month: 'short', day: 'numeric' })
+        };
+        transferHistory.unshift(item);
+        if (transferHistory.length > 10) {
+          transferHistory.pop();
+        }
+        saveHistory();
+        renderHistory();
+      }
+
+      function clearHistory() {
+        transferHistory = [];
+        saveHistory();
+        renderHistory();
+      }
+
+      function renderHistory() {
+        const listEl = document.getElementById("historyList");
+        if (!listEl) return;
+        
+        if (transferHistory.length === 0) {
+          listEl.innerHTML = '<div class="history-empty">No recent transfers</div>';
+          return;
+        }
+
+        listEl.innerHTML = transferHistory.map(item => {
+          const isSuccess = item.status === 'success';
+          const directionLabel = item.direction === 'sent' ? 'Sent' : 'Received';
+          const icon = item.direction === 'sent' ? '📤' : '📥';
+          const badgeClass = isSuccess ? 'success' : 'failed';
+          const statusText = isSuccess ? 'Success' : 'Failed';
+
+          return `
+            <div class="history-item">
+              <div class="history-item-left">
+                <div class="history-item-icon ${item.direction}">
+                  ${icon}
+                </div>
+                <div class="history-item-info">
+                  <div class="history-item-name" title="${item.name}">${item.name}</div>
+                  <div class="history-item-meta">${item.size} • ${item.timestamp}</div>
+                </div>
+              </div>
+              <div class="history-item-right">
+                <span class="history-status-badge ${badgeClass}">${statusText}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Hook clear history button
+      const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+      if (clearHistoryBtn) {
+        clearHistoryBtn.addEventListener("click", clearHistory);
+      }
+
+      // Initialize history logs
+      loadHistory();
+
+      // ============================
+      // 3D CARD TILT & CURSOR FOLLOW
+      // ============================
+      const container = document.getElementById("mainContainer");
+      const cursorGlow = document.getElementById("cursorGlow");
+
+      document.addEventListener("mousemove", (e) => {
+        cursorGlow.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+      });
+
+      if (container) {
+        container.addEventListener("mousemove", (e) => {
+          const rect = container.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          
+          const centerX = rect.width / 2;
+          const centerY = rect.height / 2;
+          
+          const rotateX = ((centerY - y) / centerY) * 6;
+          const rotateY = ((x - centerX) / centerX) * 6;
+          
+          container.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateZ(5px)`;
+        });
+
+        container.addEventListener("mouseleave", () => {
+          container.style.transform = "rotateX(0) rotateY(0) translateZ(0)";
+        });
+      }
+
+      // ============================
+      // CLIPBOARD COPY LOGIC
+      // ============================
+      const copyPeerIdBtn = document.getElementById("copyPeerIdBtn");
+      if (copyPeerIdBtn) {
+        copyPeerIdBtn.addEventListener("click", () => {
+          const idVal = senderPeerId.textContent;
+          if (idVal && idVal !== "Connecting...") {
+            navigator.clipboard.writeText(idVal).then(() => {
+              const origHtml = copyPeerIdBtn.innerHTML;
+              copyPeerIdBtn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="copy-icon check-icon" style="color: #22c55e;"><polyline points="20 6 9 17 4 12"/></svg>
+              `;
+              setTimeout(() => {
+                copyPeerIdBtn.innerHTML = origHtml;
+              }, 2000);
+            }).catch(err => {
+              console.error("Failed to copy Peer ID: ", err);
+            });
+          }
+        });
+      }
+
+      // ============================
+      // DRAG AND DROP FILE LOGIC
+      // ============================
+      const fileSelectorArea = document.getElementById("fileSelector");
+
+      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        fileSelectorArea.addEventListener(eventName, preventDefaults, false);
+      });
+
+      function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+
+      ['dragenter', 'dragover'].forEach(eventName => {
+        fileSelectorArea.addEventListener(eventName, () => {
+          fileSelectorArea.classList.add('dragover');
+        }, false);
+      });
+
+      ['dragleave', 'drop'].forEach(eventName => {
+        fileSelectorArea.addEventListener(eventName, () => {
+          fileSelectorArea.classList.remove('dragover');
+        }, false);
+      });
+
+      fileSelectorArea.addEventListener('drop', handleFileDrop, false);
+
+      function handleFileDrop(e) {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files && files.length > 0) {
+          fileInput.files = files;
+          // Dispatch change event to trigger existing handler
+          const event = new Event('change');
+          fileInput.dispatchEvent(event);
+        }
+      }
+
+      // ============================
       // MODE SWITCHING
       // ============================
       sendModeBtn.addEventListener("click", () => {
@@ -269,6 +500,9 @@
         senderSection.classList.add("active");
         receiverSection.classList.remove("active");
         isSender = true;
+        
+        const modeIndicator = document.getElementById("modeIndicator");
+        if (modeIndicator) modeIndicator.style.transform = "translateX(0)";
 
         if (peer) peer.destroy();
         initializeSender();
@@ -281,6 +515,9 @@
         senderSection.classList.remove("active");
         isSender = false;
 
+        const modeIndicator = document.getElementById("modeIndicator");
+        if (modeIndicator) modeIndicator.style.transform = "translateX(calc(100% + 10px))";
+
         if (peer) peer.destroy();
         initializeReceiver();
       });
@@ -291,12 +528,14 @@
       function initializeSender() {
         const myId = generateSixDigitId();
         peer = new Peer(myId);
+        const statusDot = document.getElementById("statusDot");
 
         peer.on("open", (id) => {
           senderPeerId.textContent = id;
+          if (statusDot) statusDot.className = "status-dot connecting";
           showStatus(
             senderStatus,
-            "✅ Ready to send! Share your ID with receiver.",
+            "✅ Ready to send! Share your connection ID with receiver.",
             "success"
           );
         });
@@ -305,9 +544,10 @@
           connection = conn;
 
           connection.on("open", () => {
+            if (statusDot) statusDot.className = "status-dot connected";
             showStatus(
               senderStatus,
-              "🔗 Receiver connected! Waiting for file selection...",
+              "🔗 Receiver connected! Preparing transfer...",
               "info"
             );
             if (selectedFile) {
@@ -316,14 +556,19 @@
           });
 
           connection.on("error", (err) => {
+            if (statusDot) statusDot.className = "status-dot error";
             showStatus(
               senderStatus,
               "❌ Connection error: " + err.message,
               "error"
             );
+            if (selectedFile) {
+              addToHistory("sent", selectedFile.name, formatFileSize(selectedFile.size), "failed");
+            }
           });
 
           connection.on("close", () => {
+            if (statusDot) statusDot.className = "status-dot connecting";
             showStatus(
               senderStatus,
               "📡 Connection closed. Ready for next transfer.",
@@ -334,11 +579,12 @@
         });
 
         peer.on("error", (err) => {
+          if (statusDot) statusDot.className = "status-dot error";
           showStatus(senderStatus, "❌ Peer error: " + err.message, "error");
         });
       }
 
-      // File selection
+      // File selection Click handler
       fileSelector.addEventListener("click", () => {
         fileInput.click();
       });
@@ -349,7 +595,20 @@
           selectedFile = file;
           fileName.textContent = file.name;
           fileSize.textContent = formatFileSize(file.size);
-          fileInfo.style.display = "block";
+          fileInfo.style.display = "flex";
+
+          // Trigger laser scan animation
+          const fileSelectorEl = document.getElementById("fileSelector");
+          if (fileSelectorEl) {
+            fileSelectorEl.classList.remove("scanning", "scan-success");
+            void fileSelectorEl.offsetWidth; // trigger reflow
+            fileSelectorEl.classList.add("scanning");
+            
+            setTimeout(() => {
+              fileSelectorEl.classList.remove("scanning");
+              fileSelectorEl.classList.add("scan-success");
+            }, 1800);
+          }
 
           if (connection && connection.open) {
             sendFile();
@@ -363,12 +622,18 @@
         }
       });
 
-      // Send file to receiver
+      // Send file to receiver (Asynchronous non-blocking chunk transmission)
       function sendFile() {
         if (!selectedFile || !connection || !connection.open) return;
 
         showStatus(senderStatus, "📤 Sending file...", "info");
+        const senderSpeed = document.getElementById("senderSpeed");
+        const senderEta = document.getElementById("senderEta");
+        
+        senderSpeed.textContent = "Speed: Calculating...";
+        senderEta.textContent = "ETA: --";
 
+        const startTime = Date.now();
         const reader = new FileReader();
 
         reader.onload = (event) => {
@@ -383,31 +648,65 @@
           });
 
           let chunkIndex = 0;
-          for (
-            let offset = 0;
-            offset < arrayBuffer.byteLength;
-            offset += CHUNK_SIZE
-          ) {
-            const chunk = arrayBuffer.slice(offset, offset + CHUNK_SIZE);
-            connection.send({
-              type: "chunk",
-              index: chunkIndex,
-              data: chunk,
-            });
+          
+          function sendNextChunk() {
+            if (chunkIndex < totalChunks) {
+              const offset = chunkIndex * CHUNK_SIZE;
+              const chunk = arrayBuffer.slice(offset, offset + CHUNK_SIZE);
+              
+              connection.send({
+                type: "chunk",
+                index: chunkIndex,
+                data: chunk,
+              });
 
-            const progress = Math.round(((chunkIndex + 1) / totalChunks) * 100);
-            updateProgress(
-              senderProgress,
-              senderProgressPercent,
-              senderProgressFill,
-              progress
-            );
+              const progress = Math.round(((chunkIndex + 1) / totalChunks) * 100);
+              updateProgress(
+                senderProgress,
+                senderProgressPercent,
+                senderProgressFill,
+                progress
+              );
 
-            chunkIndex++;
+              // Calculate Metrics
+              const sentBytes = Math.min((chunkIndex + 1) * CHUNK_SIZE, selectedFile.size);
+              const elapsedSeconds = (Date.now() - startTime) / 1000 || 0.001;
+              const speedBps = sentBytes / elapsedSeconds;
+              senderSpeed.textContent = `Speed: ${formatFileSize(speedBps)}/s`;
+
+              const remainingBytes = selectedFile.size - sentBytes;
+              const etaSeconds = speedBps > 0 ? Math.ceil(remainingBytes / speedBps) : 0;
+              
+              if (etaSeconds < 60) {
+                senderEta.textContent = `ETA: ${etaSeconds}s`;
+              } else {
+                const mins = Math.floor(etaSeconds / 60);
+                const secs = etaSeconds % 60;
+                senderEta.textContent = `ETA: ${mins}m ${secs}s`;
+              }
+
+              chunkIndex++;
+              
+              // Yield execution thread to allow browser painting & smooth transition
+              setTimeout(sendNextChunk, 0);
+            } else {
+              connection.send({ type: "complete" });
+              showStatus(senderStatus, "✅ File sent successfully!", "success");
+              
+              // Confetti burst
+              if (typeof confetti === 'function') {
+                confetti({
+                  particleCount: 120,
+                  spread: 80,
+                  origin: { y: 0.6 }
+                });
+              }
+
+              addToHistory("sent", selectedFile.name, formatFileSize(selectedFile.size), "success");
+            }
           }
 
-          connection.send({ type: "complete" });
-          showStatus(senderStatus, "✅ File sent successfully!", "success");
+          sendNextChunk();
         };
 
         reader.readAsArrayBuffer(selectedFile);
@@ -423,7 +722,7 @@
         peer.on("open", (id) => {
           showStatus(
             receiverStatus,
-            "✅ Ready to receive. Enter sender's ID.",
+            "✅ Ready to receive. Enter sender's Connection ID.",
             "success"
           );
         });
@@ -438,14 +737,14 @@
         const remotePeerId = receiverPeerInput.value.trim();
 
         if (!remotePeerId) {
-          showStatus(receiverStatus, "⚠️ Please enter an ID", "error");
+          showStatus(receiverStatus, "⚠️ Please enter a Connection ID", "error");
           return;
         }
 
         if (!/^\d{6}$/.test(remotePeerId)) {
           showStatus(
             receiverStatus,
-            "⚠️ ID must be 6 digits (e.g. 123456)",
+            "⚠️ ID must be exactly 6 digits (e.g. 123456)",
             "error"
           );
           return;
@@ -458,7 +757,7 @@
         connection.on("open", () => {
           showStatus(
             receiverStatus,
-            "🔗 Connected! Waiting for file...",
+            "🔗 Connected! Waiting for sender to select/send file...",
             "info"
           );
           setupReceiver();
@@ -478,20 +777,30 @@
         let receivedChunks = [];
         let metadata = null;
         let receivedChunkCount = 0;
+        let startTime = null;
+
+        const receiverSpeed = document.getElementById("receiverSpeed");
+        const receiverEta = document.getElementById("receiverEta");
 
         connection.on("data", (data) => {
           if (data.type === "metadata") {
             metadata = data;
             receivedChunks = new Array(metadata.totalChunks);
             receivedChunkCount = 0;
+            startTime = Date.now();
+            
             showStatus(
               receiverStatus,
-              `📥 Receiving: ${metadata.name} (${formatFileSize(
-                metadata.size
-              )})`,
+              `📥 Receiving: ${metadata.name} (${formatFileSize(metadata.size)})`,
               "info"
             );
+            
+            if (receiverSpeed) receiverSpeed.textContent = "Speed: Calculating...";
+            if (receiverEta) receiverEta.textContent = "ETA: --";
+            
           } else if (data.type === "chunk") {
+            if (!startTime) startTime = Date.now();
+            
             receivedChunks[data.index] = data.data;
             receivedChunkCount++;
 
@@ -504,8 +813,45 @@
               receiverProgressFill,
               progress
             );
+
+            // Calculate Metrics
+            const receivedBytes = Math.min(receivedChunkCount * CHUNK_SIZE, metadata.size);
+            const elapsedSeconds = (Date.now() - startTime) / 1000 || 0.001;
+            const speedBps = receivedBytes / elapsedSeconds;
+            if (receiverSpeed) receiverSpeed.textContent = `Speed: ${formatFileSize(speedBps)}/s`;
+
+            const remainingBytes = metadata.size - receivedBytes;
+            const etaSeconds = speedBps > 0 ? Math.ceil(remainingBytes / speedBps) : 0;
+            
+            if (receiverEta) {
+              if (etaSeconds < 60) {
+                receiverEta.textContent = `ETA: ${etaSeconds}s`;
+              } else {
+                const mins = Math.floor(etaSeconds / 60);
+                const secs = etaSeconds % 60;
+                receiverEta.textContent = `ETA: ${mins}m ${secs}s`;
+              }
+            }
           } else if (data.type === "complete") {
             reconstructAndDownload(receivedChunks, metadata);
+            
+            // Confetti blast!
+            if (typeof confetti === 'function') {
+              confetti({
+                particleCount: 120,
+                spread: 80,
+                origin: { y: 0.6 }
+              });
+            }
+
+            addToHistory("received", metadata.name, formatFileSize(metadata.size), "success");
+          }
+        });
+
+        connection.on("error", (err) => {
+          showStatus(receiverStatus, "❌ Connection lost: " + err.message, "error");
+          if (metadata) {
+            addToHistory("received", metadata.name, formatFileSize(metadata.size), "failed");
           }
         });
 
